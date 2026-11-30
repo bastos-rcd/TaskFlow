@@ -1,44 +1,39 @@
-import { ScrollView, StyleSheet, Text, View } from "react-native";
+import {
+  Alert,
+  FlatList,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
+import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import TaskCard from "@/components/TaskCard";
-
+import { useTasks } from "@/context/TasksContext";
+import type { AccueilStackParamList } from "@/navigation/types";
 import { COLORS } from "@/styles/colors";
 
-const TASKS = [
-  {
-    id: "1",
-    title: "Nettoyer la Porsche 911 GT3 RS",
-    category: "Ménage",
-    status: true,
-  },
-  {
-    id: "2",
-    title: "Préparer le simulateur",
-    category: "Travail",
-    status: false,
-  },
-  {
-    id: "3",
-    title: "Nürburgring GP GT",
-    category: "Course",
-    status: false,
-  },
-  {
-    id: "4",
-    title: "Podium",
-    category: "Course",
-    status: false,
-  },
-  {
-    id: "5",
-    title: "Laver le linge",
-    category: "Ménage",
-    status: true,
-  },
-];
+type Props = NativeStackScreenProps<AccueilStackParamList, "Accueil">;
 
-export default function HomeScreen() {
+export default function HomeScreen({ navigation }: Props) {
+  const { tasks, toggleTask, deleteTask } = useTasks();
+
+  const handleDelete = (id: string) => {
+    Alert.alert(
+      "Supprimer la tâche",
+      "Êtes-vous sûr de vouloir supprimer cette tâche ?",
+      [
+        { text: "Annuler", style: "cancel" },
+        {
+          text: "Supprimer",
+          style: "destructive",
+          onPress: () => deleteTask(id),
+        },
+      ],
+    );
+  };
+
   return (
     <SafeAreaView style={styles.container}>
       <View style={styles.header}>
@@ -46,11 +41,33 @@ export default function HomeScreen() {
         <Text style={styles.subtitle}>Vos tâches du moment</Text>
       </View>
 
-      <ScrollView contentContainerStyle={styles.tasks}>
-        {TASKS.map((task) => {
-          return <TaskCard key={task.id} task={task} />;
-        })}
-      </ScrollView>
+      <Pressable
+        onPress={() => navigation.navigate("Ajouter")}
+        style={styles.add}
+      >
+        <Text style={styles.addText}>Ajouter une tâche</Text>
+      </Pressable>
+
+      <FlatList
+        data={tasks}
+        keyExtractor={(item) => item.id}
+        contentContainerStyle={styles.list}
+        renderItem={({ item }) => (
+          <TaskCard
+            task={{
+              ...item,
+              onPress: () =>
+                navigation.navigate("Detail", {
+                  id: item.id,
+                  title: item.title,
+                }),
+              onState: toggleTask,
+              onDelete: handleDelete,
+            }}
+          />
+        )}
+        ListEmptyComponent={<Text>Aucune tâche</Text>}
+      />
     </SafeAreaView>
   );
 }
@@ -63,8 +80,7 @@ const styles = StyleSheet.create({
     padding: 20,
   },
   header: {
-    flexDirection: "column",
-    gap: 5,
+    gap: 10,
   },
   title: {
     fontSize: 30,
@@ -72,11 +88,20 @@ const styles = StyleSheet.create({
   },
   subtitle: {
     fontSize: 20,
-    fontWeight: "light",
+    fontWeight: "300",
   },
-  tasks: {
-    flexGrow: 1,
-    gap: 10,
+  add: {
+    alignItems: "center",
+    backgroundColor: COLORS.muted,
+    borderRadius: 10,
+    padding: 10,
     width: "100%",
+  },
+  addText: {
+    color: "white",
+    fontWeight: "bold",
+  },
+  list: {
+    gap: 10,
   },
 });
