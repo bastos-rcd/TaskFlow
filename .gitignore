@@ -45,3 +45,6 @@ example
 # mysql
 data.sql
 schema.sql
+
+#express
+.env
