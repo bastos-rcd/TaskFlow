@@ -1,24 +1,38 @@
 import { useState } from "react";
-import { Pressable, StyleSheet, Text, TextInput } from "react-native";
+import {
+  ActivityIndicator,
+  Alert,
+  Pressable,
+  StyleSheet,
+  Text,
+  TextInput,
+} from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
-import { useTasks } from "@/context/TasksContext";
 import type { AccueilStackParamList } from "@/navigation/types";
+import { createTask } from "@/services/api";
 import { COLORS } from "@/styles/colors";
 
 type Props = NativeStackScreenProps<AccueilStackParamList, "Ajouter">;
 
 export default function AddScreen({ navigation }: Props) {
-  const { addTask } = useTasks();
   const [name, setName] = useState("");
   const [category, setCategory] = useState("");
+  const [saving, setSaving] = useState(false);
 
   const isInvalid = !name.trim() || !category.trim();
 
-  const handleSubmit = () => {
-    addTask(name.trim(), category.trim());
-    navigation.goBack();
+  const handleSubmit = async () => {
+    setSaving(true);
+    try {
+      await createTask({ title: name.trim(), category: category.trim() });
+      navigation.goBack();
+    } catch {
+      Alert.alert("Erreur", "Impossible d'ajouter la tâche. Réessayez.");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -38,11 +52,15 @@ export default function AddScreen({ navigation }: Props) {
       />
 
       <Pressable
-        disabled={isInvalid}
+        disabled={isInvalid || saving}
         onPress={handleSubmit}
-        style={[styles.button, isInvalid && styles.disabled]}
+        style={[styles.button, (isInvalid || saving) && styles.disabled]}
       >
-        <Text style={styles.buttonText}>Ajouter la tâche</Text>
+        {saving ? (
+          <ActivityIndicator color="white" />
+        ) : (
+          <Text style={styles.buttonText}>Ajouter la tâche</Text>
+        )}
       </Pressable>
     </SafeAreaView>
   );

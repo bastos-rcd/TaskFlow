@@ -11,8 +11,6 @@ services:
       - "3306:3306"
     volumes:
       - db_data:/var/lib/mysql
-      - ./schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
-      - ./data.sql:/docker-entrypoint-initdb.d/02-data.sql:ro
       - ./:/sql:ro
 
 volumes:

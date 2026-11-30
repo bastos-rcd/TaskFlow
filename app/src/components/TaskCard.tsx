@@ -4,41 +4,42 @@ import { Circle, CircleCheck, CircleX } from "lucide-react-native";
 import { COLORS } from "@/styles/colors";
 
 interface Props {
-  id: string;
   title: string;
   category: string;
-  status: boolean;
+  finished: boolean;
   onPress: () => void;
-  onState: (id: string) => void;
-  onDelete: (id: string) => void;
+  onToggle: () => void;
+  onDelete: () => void;
 }
 
-export default function TaskCard({ task }: { task: Props }) {
+export default function TaskCard({
+  title,
+  category,
+  finished,
+  onPress,
+  onToggle,
+  onDelete,
+}: Props) {
   return (
     <View style={styles.container}>
-      <Pressable onPress={task.onPress} style={styles.info}>
-        <Text style={styles.title}>{task.title}</Text>
-        <Text style={styles.category}>{task.category}</Text>
+      <Pressable onPress={onPress} style={styles.info}>
+        <Text style={styles.title}>{title}</Text>
+        <Text style={styles.category}>{category}</Text>
       </Pressable>
 
       <View style={styles.actions}>
-        <Pressable
-          onPress={() => task.onState(task.id)}
-          style={styles.statusContainer}
-        >
-          {task.status ? (
+        <Pressable onPress={onToggle} style={styles.statusContainer}>
+          {finished ? (
             <CircleCheck color="green" size={14} />
           ) : (
             <Circle color="grey" size={14} />
           )}
-          <Text
-            style={[styles.status, { color: task.status ? "green" : "grey" }]}
-          >
-            {task.status ? "Terminé" : "À faire"}
+          <Text style={[styles.status, { color: finished ? "green" : "grey" }]}>
+            {finished ? "Terminé" : "À faire"}
           </Text>
         </Pressable>
 
-        <Pressable onPress={() => task.onDelete(task.id)}>
+        <Pressable onPress={onDelete}>
           <CircleX color="red" size={18} />
         </Pressable>
       </View>
