@@ -2,10 +2,11 @@ import { createBottomTabNavigator } from "@react-navigation/bottom-tabs";
 import { House, User } from "lucide-react-native";
 
 import AccueilStack from "@/navigation/AccueilStack";
+import type { RootTabParamList } from "@/navigation/types";
 import ProfilScreen from "@/screens/ProfilScreen";
 import { COLORS } from "@/styles/colors";
 
-const Tab = createBottomTabNavigator();
+const Tab = createBottomTabNavigator<RootTabParamList>();
 
 export default function AppNavigator() {
   return (

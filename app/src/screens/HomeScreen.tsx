@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   ActivityIndicator,
   Alert,
@@ -13,8 +13,11 @@ import { useFocusEffect } from "@react-navigation/native";
 import type { NativeStackScreenProps } from "@react-navigation/native-stack";
 
 import TaskCard from "@/components/TaskCard";
+import { useRealtime, type RealtimeEvent } from "@/hooks/useRealtime";
+import { useShake } from "@/hooks/useShake";
 import type { AccueilStackParamList } from "@/navigation/types";
 import { deleteTask, getTasks, updateTask, type Task } from "@/services/api";
+import { cancelReminder } from "@/services/notifications";
 import { COLORS } from "@/styles/colors";
 
 type Props = NativeStackScreenProps<AccueilStackParamList, "Accueil">;
@@ -23,6 +26,7 @@ export default function HomeScreen({ navigation }: Props) {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [showBanner, setShowBanner] = useState(false);
 
   const loadTasks = useCallback(async () => {
     try {
@@ -43,6 +47,36 @@ export default function HomeScreen({ navigation }: Props) {
     }, [loadTasks]),
   );
 
+  const handleShake = useCallback(async () => {
+    await loadTasks();
+    setShowBanner(true);
+  }, [loadTasks]);
+  useShake(handleShake);
+
+  useEffect(() => {
+    if (!showBanner) return;
+    const timer = setTimeout(() => setShowBanner(false), 2000);
+    return () => clearTimeout(timer);
+  }, [showBanner]);
+
+  const handleRealtimeEvent = useCallback((event: RealtimeEvent) => {
+    setTasks((prev) => {
+      switch (event.type) {
+        case "task_created":
+          return prev.some((task) => task.id === event.task.id)
+            ? prev
+            : [event.task, ...prev];
+        case "task_updated":
+          return prev.map((task) =>
+            task.id === event.task.id ? event.task : task,
+          );
+        case "task_deleted":
+          return prev.filter((task) => task.id !== event.id);
+      }
+    });
+  }, []);
+  useRealtime(handleRealtimeEvent);
+
   const handleRetry = () => {
     setLoading(true);
     loadTasks();
@@ -51,6 +85,7 @@ export default function HomeScreen({ navigation }: Props) {
   const handleToggle = async (task: Task) => {
     try {
       await updateTask(task.id, { finished: !task.finished });
+      if (!task.finished) await cancelReminder(task.id);
       await loadTasks();
     } catch {
       Alert.alert("Erreur", "Impossible de modifier la tâche.");
@@ -69,6 +104,7 @@ export default function HomeScreen({ navigation }: Props) {
           onPress: async () => {
             try {
               await deleteTask(task.id);
+              await cancelReminder(task.id);
               await loadTasks();
             } catch {
               Alert.alert("Erreur", "Impossible de supprimer la tâche.");
@@ -124,6 +160,12 @@ export default function HomeScreen({ navigation }: Props) {
         <Text style={styles.subtitle}>Vos tâches du moment</Text>
       </View>
 
+      {showBanner && (
+        <View style={styles.banner}>
+          <Text style={styles.bannerText}>Liste rafraîchie</Text>
+        </View>
+      )}
+
       <Pressable
         onPress={() => navigation.navigate("Ajouter")}
         style={styles.add}
@@ -153,6 +195,16 @@ const styles = StyleSheet.create({
   subtitle: {
     fontSize: 20,
     fontWeight: "300",
+  },
+  banner: {
+    alignItems: "center",
+    backgroundColor: COLORS.accent,
+    borderRadius: 10,
+    padding: 8,
+  },
+  bannerText: {
+    color: COLORS.text,
+    fontWeight: "bold",
   },
   add: {
     alignItems: "center",
