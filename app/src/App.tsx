@@ -1,20 +1,24 @@
 import { NavigationContainer } from "@react-navigation/native";
 import { useState } from "react";
 
-import { useNotificationOpening } from "@/hooks/useNotificationOpening";
-import AppNavigator from "@/navigation/AppNavigator";
+import ErrorBoundary from "@/components/ErrorBoundary";
+import { AuthProvider } from "@/context/AuthContext";
+import RootNavigator from "@/navigation/RootNavigator";
 import { navigationRef } from "@/navigation/navigationRef";
 
 export default function App() {
   const [navigationReady, setNavigationReady] = useState(false);
-  useNotificationOpening(navigationReady);
 
   return (
-    <NavigationContainer
-      ref={navigationRef}
-      onReady={() => setNavigationReady(true)}
-    >
-      <AppNavigator />
-    </NavigationContainer>
+    <AuthProvider>
+      <ErrorBoundary>
+        <NavigationContainer
+          ref={navigationRef}
+          onReady={() => setNavigationReady(true)}
+        >
+          <RootNavigator navigationReady={navigationReady} />
+        </NavigationContainer>
+      </ErrorBoundary>
+    </AuthProvider>
   );
 }

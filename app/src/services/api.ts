@@ -1,4 +1,5 @@
 import axios from "axios";
+import { getToken, type Session } from "@/services/authStorage";
 
 const API_URL = process.env.EXPO_PUBLIC_API_URL ?? "http://localhost:3000/api";
 
@@ -37,6 +38,31 @@ export type TaskChanges = Partial<
 
 const api = axios.create({ baseURL: API_URL, timeout: 5000 });
 
+api.interceptors.request.use(async (config) => {
+  const token = await getToken();
+  if (token) config.headers.Authorization = `Bearer ${token}`;
+  return config;
+});
+
+let onUnauthorized: (() => void) | null = null;
+export const setUnauthorizedHandler = (handler: (() => void) | null) => {
+  onUnauthorized = handler;
+};
+
+api.interceptors.response.use(
+  (response) => response,
+  (error) => {
+    if (
+      axios.isAxiosError(error) &&
+      error.response?.status === 401 &&
+      error.config?.headers.Authorization
+    ) {
+      onUnauthorized?.();
+    }
+    return Promise.reject(error);
+  },
+);
+
 export const getTasks = () => api.get<Task[]>("/tasks").then((res) => res.data);
 
 export const getTask = (id: number) =>
@@ -65,3 +91,11 @@ export const uploadPhoto = (id: number, uri: string) => {
     })
     .then((res) => res.data);
 };
+
+export const registerUser = (name: string, email: string, password: string) =>
+  api
+    .post<Session>("/register", { name, email, password })
+    .then((res) => res.data);
+
+export const loginUser = (email: string, password: string) =>
+  api.post<Session>("/login", { email, password }).then((res) => res.data);

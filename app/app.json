@@ -46,14 +46,20 @@
           "cameraPermission": "TaskFlow utilise l'appareil photo pour joindre une photo à une tâche."
         }
       ],
-      ["expo-notifications", { "color": "#44445A" }],
+      [
+        "expo-notifications",
+        {
+          "color": "#44445A"
+        }
+      ],
       [
         "expo-sensors",
         {
           "motionPermission": "TaskFlow utilise le mouvement pour rafraîchir la liste quand vous secouez le téléphone."
         }
       ],
-      "@react-native-community/datetimepicker"
+      "@react-native-community/datetimepicker",
+      "expo-secure-store"
     ],
     "experiments": {
       "typedRoutes": true,

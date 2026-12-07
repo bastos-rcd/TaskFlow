@@ -4,8 +4,14 @@ const path = require("path");
 const express = require("express");
 const cors = require("cors");
 
+const authRouter = require("./routes/auth");
 const tasksRouter = require("./routes/tasks");
 const { initRealtime } = require("./realtime");
+
+if (!process.env.JWT_SECRET) {
+  console.error("JWT_SECRET manquant dans le fichier .env");
+  process.exit(1);
+}
 
 const app = express();
 
@@ -14,6 +20,7 @@ app.use(express.json());
 
 app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 
+app.use("/api", authRouter);
 app.use("/api/tasks", tasksRouter);
 
 app.use((err, req, res, next) => {

@@ -77,3 +77,8 @@ export async function cancelReminder(taskId: number) {
   delete reminders[taskId];
   await saveReminders(reminders);
 }
+
+export async function cancelAllReminders() {
+  await Notifications.cancelAllScheduledNotificationsAsync();
+  await AsyncStorage.removeItem(REMINDERS_KEY);
+}

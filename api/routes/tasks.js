@@ -5,14 +5,16 @@ const express = require("express");
 const multer = require("multer");
 
 const pool = require("../db");
+const { verifyToken } = require("../middlewares/auth");
 const { broadcast } = require("../realtime");
+const { isValidText } = require("../utils/validation");
 
 const router = express.Router();
 
-const DEFAULT_USER_ID = 1;
+router.use(verifyToken);
+
 const DEFAULT_CATEGORY_COLOR = "#8B8BA3";
 
-// --- Envoi de photos (multer) ---
 const UPLOADS_DIR = path.join(__dirname, "..", "uploads");
 const IMAGE_EXTENSIONS = {
   "image/jpeg": ".jpg",
@@ -48,8 +50,11 @@ const SELECT_TASKS = `
 
 const toTask = (row) => ({ ...row, finished: Boolean(row.finished) });
 
-async function findTask(id) {
-  const [rows] = await pool.execute(`${SELECT_TASKS} WHERE t.id = ?`, [id]);
+async function findTask(id, userId) {
+  const [rows] = await pool.execute(
+    `${SELECT_TASKS} WHERE t.id = ? AND t.user_id = ?`,
+    [id, userId],
+  );
   return rows[0] ? toTask(rows[0]) : null;
 }
 
@@ -67,12 +72,6 @@ async function getCategoryId(name) {
   return result.insertId;
 }
 
-// --- Validation ---
-const isValidText = (value, maxLength) =>
-  typeof value === "string" &&
-  value.trim() !== "" &&
-  value.trim().length <= maxLength;
-
 const isCoordinate = (value, limit) =>
   value === undefined ||
   value === null ||
@@ -80,17 +79,18 @@ const isCoordinate = (value, limit) =>
 
 // --- Routes ---
 
-// GET /api/tasks : liste complète avec le nom de la catégorie
+// GET /api/tasks : tâches de l'utilisateur connecté
 router.get("/", async (req, res) => {
   const [rows] = await pool.execute(
-    `${SELECT_TASKS} ORDER BY t.created_at DESC`,
+    `${SELECT_TASKS} WHERE t.user_id = ? ORDER BY t.created_at DESC`,
+    [req.userId],
   );
   res.json(rows.map(toTask));
 });
 
 // GET /api/tasks/:id : détail d'une tâche
 router.get("/:id", async (req, res) => {
-  const task = await findTask(req.params.id);
+  const task = await findTask(req.params.id, req.userId);
   if (!task) return res.status(404).json({ error: "Tâche introuvable" });
   res.json(task);
 });
@@ -141,13 +141,13 @@ router.post("/", async (req, res) => {
       latitude ?? null,
       longitude ?? null,
       address?.trim() ?? null,
-      DEFAULT_USER_ID,
+      req.userId,
       categoryId,
     ],
   );
 
-  const task = await findTask(result.insertId);
-  broadcast({ type: "task_created", task });
+  const task = await findTask(result.insertId, req.userId);
+  broadcast(req.userId, { type: "task_created", task });
   res.status(201).json(task);
 });
 
@@ -162,7 +162,7 @@ router.put("/:id", async (req, res) => {
     return res.status(400).json({ error: "finished doit être un booléen" });
   }
 
-  if (!(await findTask(req.params.id))) {
+  if (!(await findTask(req.params.id, req.userId))) {
     return res.status(404).json({ error: "Tâche introuvable" });
   }
 
@@ -171,17 +171,18 @@ router.put("/:id", async (req, res) => {
      SET title = COALESCE(?, title),
          description = COALESCE(?, description),
          finished = COALESCE(?, finished)
-     WHERE id = ?`,
+     WHERE id = ? AND user_id = ?`,
     [
       title?.trim() ?? null,
       description ?? null,
       finished === undefined ? null : Number(finished),
       req.params.id,
+      req.userId,
     ],
   );
 
-  const task = await findTask(req.params.id);
-  broadcast({ type: "task_updated", task });
+  const task = await findTask(req.params.id, req.userId);
+  broadcast(req.userId, { type: "task_updated", task });
   res.json(task);
 });
 
@@ -193,29 +194,32 @@ router.post("/:id/photo", upload.single("photo"), async (req, res) => {
       .json({ error: "Aucune photo reçue (champ « photo »)" });
   }
 
-  if (!(await findTask(req.params.id))) {
-    await fs.promises.unlink(req.file.path); // on ne garde pas une photo orpheline
+  if (!(await findTask(req.params.id, req.userId))) {
+    await fs.promises.unlink(req.file.path);
     return res.status(404).json({ error: "Tâche introuvable" });
   }
 
-  await pool.execute("UPDATE tasks SET photo_url = ? WHERE id = ?", [
-    `/uploads/${req.file.filename}`,
-    req.params.id,
-  ]);
+  await pool.execute(
+    "UPDATE tasks SET photo_url = ? WHERE id = ? AND user_id = ?",
+    [`/uploads/${req.file.filename}`, req.params.id, req.userId],
+  );
 
-  const task = await findTask(req.params.id);
-  broadcast({ type: "task_updated", task });
+  const task = await findTask(req.params.id, req.userId);
+  broadcast(req.userId, { type: "task_updated", task });
   res.json(task);
 });
 
 // DELETE /api/tasks/:id : suppression
 router.delete("/:id", async (req, res) => {
-  if (!(await findTask(req.params.id))) {
+  if (!(await findTask(req.params.id, req.userId))) {
     return res.status(404).json({ error: "Tâche introuvable" });
   }
 
-  await pool.execute("DELETE FROM tasks WHERE id = ?", [req.params.id]);
-  broadcast({ type: "task_deleted", id: Number(req.params.id) });
+  await pool.execute("DELETE FROM tasks WHERE id = ? AND user_id = ?", [
+    req.params.id,
+    req.userId,
+  ]);
+  broadcast(req.userId, { type: "task_deleted", id: Number(req.params.id) });
   res.status(204).send();
 });
 

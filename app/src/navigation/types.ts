@@ -10,3 +10,8 @@ export type RootTabParamList = {
   Tâches: NavigatorScreenParams<AccueilStackParamList>;
   Profil: undefined;
 };
+
+export type AuthStackParamList = {
+  Connexion: undefined;
+  Inscription: undefined;
+};
